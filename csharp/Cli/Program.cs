@@ -155,6 +155,26 @@ if (args.Length > 0 && args[0] == "xlsxtest")
     return 0;
 }
 
+// 서브커맨드: xlsxfull <in.xlsx> — '엑셀 불러오기'가 읽는 헤더·행(첫 2행)
+if (args.Length > 0 && args[0] == "xlsxfull")
+{
+    Console.OutputEncoding = Encoding.UTF8;
+    var (h, rs) = Importer.ParseXlsxFull(args[1]);
+    Console.WriteLine("H: " + string.Join(" | ", h.Select(x => x.Replace("\r", "\\r").Replace("\n", "\\n"))));
+    foreach (var r in rs.Take(2)) Console.WriteLine("R: " + string.Join(" | ", r.Select(x => x.Length > 12 ? x[..12] : x)));
+    return 0;
+}
+
+// 서브커맨드: xlsxexport <dataDir> <area> <class> <out.xlsx> — GUI '엑셀 내보내기'와 같은 파일 생성(나이스 업로드 시험용)
+if (args.Length > 0 && args[0] == "xlsxexport")
+{
+    var (nl, nm, cl, ex, rs) = RosterData.ReadRowsExtended(args[1], args[2], args[3]);
+    var hdr = new List<string> { nl, nm, cl }; hdr.AddRange(ex.Select(e => e.label));
+    Importer.WriteXlsxFull(args[4], hdr, rs.Select(r => { var l = new List<string> { r.num, r.name, r.content }; l.AddRange(r.extraVals); return (IReadOnlyList<string>)l; }), args[2]);
+    Console.WriteLine("ok " + rs.Count);
+    return 0;
+}
+
 // 서브커맨드: mtest <modelPath> <sent> <n> [subject] — _mechanical 파리티
 if (args.Length > 0 && args[0] == "mtest")
 {

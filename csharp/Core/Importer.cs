@@ -85,14 +85,39 @@ public static class Importer
         wb.SaveAs(path);
     }
 
-    /// <summary>엑셀 전체 구성 내보내기 — 헤더 + 모든 열. (학번·이름·내용·추가 열)</summary>
-    public static void WriteXlsxFull(string path, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows)
+    /// <summary>나이스 창체 업로드 서식의 '영역 구분' 값. 창체가 아니면 null.</summary>
+    public static string? NeisAreaLabel(string? areaKey) => areaKey switch
     {
+        "jayul" => "자율활동_특기사항",
+        "dongari" => "동아리활동_특기사항",
+        "jinro" => "진로활동_특기사항",
+        _ => null,
+    };
+    private const string AreaHeader = "영역 구분";
+
+    /// <summary>엑셀 전체 구성 내보내기 — 헤더 + 모든 열. (학번·이름·내용·추가 열)
+    /// 창체(areaKey)면 나이스가 요구하는 '영역 구분' 열을 맨 앞에 채운다(시트에서 지워졌어도) —
+    /// 없으면 나이스 엑셀업로드가 "영역 구분이 일치하지 않습니다"로 거부한다.</summary>
+    public static void WriteXlsxFull(string path, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows, string? areaKey = null)
+    {
+        var hdr = headers.ToList();
+        var data = rows.Select(r => r.ToList()).ToList();
+        if (NeisAreaLabel(areaKey) is { } area)
+        {
+            int ai = hdr.FindIndex(h => h.Replace(" ", "") == AreaHeader.Replace(" ", ""));
+            if (ai < 0)
+            {
+                hdr.Insert(0, AreaHeader);
+                foreach (var r in data) r.Insert(0, area);
+            }
+            else
+                foreach (var r in data) { while (r.Count <= ai) r.Add(""); if (r[ai].Trim().Length == 0) r[ai] = area; }
+        }
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("명단");
-        for (int c = 0; c < headers.Count; c++) ws.Cell(1, c + 1).Value = headers[c];
-        int r = 2;
-        foreach (var row in rows) { for (int c = 0; c < row.Count; c++) ws.Cell(r, c + 1).Value = row[c]; r++; }
+        for (int c = 0; c < hdr.Count; c++) ws.Cell(1, c + 1).Value = hdr[c];
+        int rr = 2;
+        foreach (var row in data) { for (int c = 0; c < row.Count; c++) ws.Cell(rr, c + 1).Value = row[c]; rr++; }
         ws.Columns().AdjustToContents();
         wb.SaveAs(path);
     }

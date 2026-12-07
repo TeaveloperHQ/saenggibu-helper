@@ -881,7 +881,7 @@ public class MainWindow : Window
                 headers.AddRange(extraCols.Select(c => c.label));
                 var outRows = rows.Where(r => r.Num.Length + r.Name.Length + r.Content.Length > 0 || extraCols.Any(c => r[c.id].Length > 0))
                     .Select(r => { var l = new List<string> { r.Num, r.Name, r.Content }; l.AddRange(extraCols.Select(c => r[c.id])); return (IReadOnlyList<string>)l; });
-                Importer.WriteXlsxFull(f.Path.LocalPath, headers, outRows);
+                Importer.WriteXlsxFull(f.Path.LocalPath, headers, outRows, Area().Key);
                 sheetMsg.Text = "내보냄: " + f.Name;
             }
             catch (Exception ex) { sheetMsg.Text = "오류:" + ex.Message; }
