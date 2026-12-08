@@ -85,33 +85,45 @@ public static class Importer
         wb.SaveAs(path);
     }
 
-    /// <summary>나이스 창체 업로드 서식의 '영역 구분' 값. 창체가 아니면 null.</summary>
-    public static string? NeisAreaLabel(string? areaKey) => areaKey switch
+    /// <summary>나이스 엑셀업로드 서식 첫 열 '영역 구분' 값(나이스에서 내려받은 양식 기준).
+    /// 과목 세특 양식에는 이 열이 없어 null.
+    /// 자율은 2022 개정(2025 입학생부터) '자율·자치활동'으로 이름이 바뀌어 입학년도로 고른다(모르면 새 이름).</summary>
+    public static string? NeisAreaLabel(string? areaKey, int? entryYear = null) => areaKey switch
     {
-        "jayul" => "자율활동_특기사항",
+        "jayul" => entryYear is < 2025 ? "자율활동_특기사항" : "자율·자치활동_특기사항",
         "dongari" => "동아리활동_특기사항",
         "jinro" => "진로활동_특기사항",
+        "haengteuk" => "행동특성및종합의견",
         _ => null,
     };
     private const string AreaHeader = "영역 구분";
 
+    /// <summary>행의 학년도·학년으로 입학년도 추정(학년도 - 학년 + 1). 열이 없거나 숫자가 아니면 null.</summary>
+    private static int? EntryYear(List<string> hdr, List<string> row)
+    {
+        int yi = hdr.FindIndex(h => h.Trim() == "학년도"), gi = hdr.FindIndex(h => h.Trim() == "학년");
+        if (yi < 0 || gi < 0 || yi >= row.Count || gi >= row.Count) return null;
+        return int.TryParse(row[yi].Trim(), out var y) && int.TryParse(row[gi].Trim(), out var g) ? y - g + 1 : null;
+    }
+
     /// <summary>엑셀 전체 구성 내보내기 — 헤더 + 모든 열. (학번·이름·내용·추가 열)
-    /// 창체(areaKey)면 나이스가 요구하는 '영역 구분' 열을 맨 앞에 채운다(시트에서 지워졌어도) —
+    /// 나이스 양식(areaKey)이면 나이스가 요구하는 '영역 구분' 열을 맨 앞에 채운다(시트에서 지워졌어도) —
     /// 없으면 나이스 엑셀업로드가 "영역 구분이 일치하지 않습니다"로 거부한다.</summary>
     public static void WriteXlsxFull(string path, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows, string? areaKey = null)
     {
         var hdr = headers.ToList();
         var data = rows.Select(r => r.ToList()).ToList();
-        if (NeisAreaLabel(areaKey) is { } area)
+        if (NeisAreaLabel(areaKey) != null)
         {
+            var src = hdr.ToList();   // 학년도·학년 위치는 열 삽입 전 기준
             int ai = hdr.FindIndex(h => h.Replace(" ", "") == AreaHeader.Replace(" ", ""));
-            if (ai < 0)
+            if (ai < 0) hdr.Insert(0, AreaHeader);
+            foreach (var r in data)
             {
-                hdr.Insert(0, AreaHeader);
-                foreach (var r in data) r.Insert(0, area);
+                string area = NeisAreaLabel(areaKey, EntryYear(src, r))!;
+                if (ai < 0) r.Insert(0, area);
+                else { while (r.Count <= ai) r.Add(""); if (r[ai].Trim().Length == 0) r[ai] = area; }
             }
-            else
-                foreach (var r in data) { while (r.Count <= ai) r.Add(""); if (r[ai].Trim().Length == 0) r[ai] = area; }
         }
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("명단");
